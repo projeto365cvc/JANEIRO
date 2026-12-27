@@ -1,0 +1,862 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Projeto 365 — Janeiro</title>
+  <meta name="description" content="Leitor diário com áudio do Projeto 365 — Mês de Janeiro." />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <style>
+    :root {
+      --bg: #f5f1ea;
+      --card: #fcfaf7;
+      --card-elev: #efe9df;
+      --text: #1b211e;
+      --muted: #5c6660;
+      --accent: #3d5a45;
+      --accent-ink: #f7f5f0;
+      --accent-soft: rgba(61, 90, 69, 0.13);
+      --border: #dfd8cc;
+      --done-bg: #e7efe8;
+      --done-border: #4d7c5b;
+      --bar-h: 86px;
+
+      /* Tendências cromáticas 2027 por seção */
+      --c-vt: #3d5a45; /* Oliva botânico */
+      --c-nt: #2f5d7c; /* Azul-ardósia */
+      --c-sl: #6e4763; /* Figo / ameixa editorial */
+      --c-pv: #b35c2e; /* Terracota mel */
+    }
+
+    body.dark {
+      --bg: #111513;
+      --card: #181e1b;
+      --card-elev: #222a26;
+      --text: #eef1ee;
+      --muted: #9da8a1;
+      --accent: #78a886;
+      --accent-ink: #0f1612;
+      --accent-soft: rgba(120, 168, 134, 0.16);
+      --border: #2b3530;
+      --done-bg: rgba(120, 168, 134, 0.14);
+      --done-border: #639672;
+
+      --c-vt: #78a886;
+      --c-nt: #73a9cc;
+      --c-sl: #c59ab9;
+      --c-pv: #e59a6c;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+    body {
+      background:
+        radial-gradient(circle at 12% 0%, color-mix(in srgb, var(--c-pv) 11%, transparent), transparent 42%),
+        radial-gradient(circle at 92% 8%, color-mix(in srgb, var(--c-nt) 10%, transparent), transparent 40%),
+        var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      padding-bottom: calc(var(--bar-h) + 26px);
+      min-height: 100vh;
+    }
+
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background: color-mix(in srgb, var(--card) 88%, transparent);
+      backdrop-filter: blur(14px);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 14px;
+    }
+
+    .topbar-row {
+      max-width: 980px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .title-wrap h1 { font-size: 1.08rem; font-weight: 800; letter-spacing: -0.02em; }
+    .title-wrap p { font-size: 0.78rem; color: var(--muted); margin-top: 1px; }
+
+    .icon-btn {
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+      border-radius: 14px;
+      padding: 8px 12px;
+      font-size: 0.84rem;
+      font-weight: 650;
+      cursor: pointer;
+      transition: transform 0.12s ease, background-color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .icon-btn:hover:not(:disabled) {
+      background: var(--card-elev);
+      border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+    }
+
+    .icon-btn:active:not(:disabled) { transform: scale(0.97); }
+    .icon-btn:disabled { opacity: 0.42; cursor: not-allowed; }
+
+    .progress-wrap {
+      max-width: 980px;
+      margin: 10px auto 0;
+      height: 6px;
+      background: var(--card-elev);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .progress-bar {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--c-vt), var(--c-pv));
+      border-radius: 999px;
+      transition: width 0.3s ease;
+    }
+
+    .load-banner {
+      max-width: 980px;
+      margin: 12px auto 0;
+      padding: 10px 14px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      font-size: 0.82rem;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .load-banner.hidden { display: none; }
+
+    .container { max-width: 980px; margin: 0 auto; padding: 14px; }
+
+    .days-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 11px;
+    }
+
+    @media (min-width: 640px) { .days-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 13px; } }
+    @media (min-width: 900px) { .days-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+
+    .day-box {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 10px;
+      cursor: pointer;
+      transition: transform 0.14s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+      text-align: left;
+      box-shadow: 0 2px 10px rgba(27, 33, 30, 0.04);
+    }
+
+    .day-box:hover {
+      transform: translateY(-2px);
+      border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+      box-shadow: 0 8px 20px rgba(27, 33, 30, 0.07);
+    }
+
+    .day-box:active { transform: scale(0.98); }
+
+    .day-box.done {
+      background: var(--done-bg);
+      border-color: var(--done-border);
+    }
+
+    .day-top { display: flex; align-items: center; justify-content: space-between; }
+
+    .day-num {
+      font-size: 1.32rem;
+      font-weight: 850;
+      color: var(--accent);
+      line-height: 1;
+      letter-spacing: -0.03em;
+    }
+
+    .badge {
+      font-size: 0.69rem;
+      font-weight: 700;
+      padding: 4px 9px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+
+    .day-box.done .badge {
+      background: color-mix(in srgb, var(--done-border) 22%, transparent);
+      color: var(--done-border);
+    }
+
+    .day-readings { font-size: 0.8rem; line-height: 1.4; font-weight: 500; }
+    .day-cta { font-size: 0.74rem; color: var(--muted); display: flex; justify-content: space-between; }
+
+    .reader-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background: var(--bg);
+      display: none;
+      flex-direction: column;
+    }
+
+    .reader-modal.open { display: flex; }
+
+    .reader-header {
+      background: color-mix(in srgb, var(--card) 92%, transparent);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .reader-title { font-weight: 800; font-size: 1rem; letter-spacing: -0.01em; }
+
+    .reader-tools {
+      background: var(--card);
+      border-bottom: 1px solid var(--border);
+      padding: 8px 14px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      font-size: 0.82rem;
+    }
+
+    .reader-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 16px 16px calc(var(--bar-h) + 30px);
+      max-width: 780px;
+      width: 100%;
+      margin: 0 auto;
+    }
+
+    .passage-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-left: 5px solid var(--sec-color, var(--accent));
+      border-radius: 20px;
+      padding: 17px;
+      margin-bottom: 22px;
+      box-shadow: 0 3px 12px rgba(27, 33, 30, 0.04);
+      transition: box-shadow 0.2s ease, border-color 0.2s ease;
+    }
+
+    .passage-card.sec-vt { --sec-color: var(--c-vt); }
+    .passage-card.sec-nt { --sec-color: var(--c-nt); }
+    .passage-card.sec-sl { --sec-color: var(--c-sl); }
+    .passage-card.sec-pv { --sec-color: var(--c-pv); }
+
+    .passage-card.speaking {
+      border-color: var(--sec-color, var(--accent));
+      box-shadow: 0 0 0 2px color-mix(in srgb, var(--sec-color, var(--accent)) 28%, transparent);
+    }
+
+    .passage-card h2 {
+      font-size: 0.94rem;
+      color: var(--sec-color, var(--accent));
+      margin-bottom: 12px;
+      padding-bottom: 9px;
+      border-bottom: 1px solid var(--border);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .section-tag {
+      font-size: 0.7rem;
+      background: color-mix(in srgb, var(--sec-color, var(--accent)) 14%, transparent);
+      color: var(--sec-color, var(--accent));
+      padding: 3px 10px;
+      border-radius: 999px;
+      text-transform: none;
+      letter-spacing: 0;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .passage-text { font-size: var(--font-size, 1.06rem); line-height: 1.8; white-space: pre-line; }
+
+    .pdf-box {
+      background: var(--card);
+      border: 1px dashed var(--border);
+      border-radius: 20px;
+      padding: 14px;
+      margin-top: 12px;
+      text-align: center;
+    }
+
+    .pdf-box canvas { max-width: 100%; height: auto !important; margin-top: 10px; border-radius: 10px; }
+
+    .audio-dock {
+      position: fixed;
+      left: 0; right: 0; bottom: 0;
+      z-index: 60;
+      min-height: var(--bar-h);
+      background: color-mix(in srgb, var(--card) 92%, transparent);
+      backdrop-filter: blur(14px);
+      border-top: 1px solid var(--border);
+      padding: 10px 14px calc(10px + env(safe-area-inset-bottom));
+      box-shadow: 0 -8px 24px rgba(27, 33, 30, 0.08);
+    }
+
+    .dock-inner {
+      max-width: 980px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .btn-play {
+      background: var(--accent);
+      color: var(--accent-ink);
+      border: none;
+      border-radius: 14px;
+      padding: 10px 15px;
+      font-weight: 750;
+      cursor: pointer;
+      transition: transform 0.12s ease, opacity 0.15s ease;
+    }
+
+    .btn-play:active { transform: scale(0.97); }
+
+    .dock-status { font-size: 0.78rem; color: var(--muted); flex: 1; min-width: 140px; }
+
+    select.mini {
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+      border-radius: 12px;
+      padding: 7px 9px;
+      font-size: 0.8rem;
+    }
+  </style>
+</head>
+<body>
+
+  <header class="topbar">
+    <div class="topbar-row">
+      <div class="title-wrap">
+        <h1>Projeto 365 · Janeiro</h1>
+        <p id="progressText">0 de 31 dias concluídos</p>
+      </div>
+      <div style="display:flex; gap:6px;">
+        <button class="icon-btn" id="themeToggle" type="button" aria-label="Alternar tema">🌙</button>
+      </div>
+    </div>
+    <div class="progress-wrap"><div class="progress-bar" id="progressBar"></div></div>
+    <div class="load-banner" id="loadBanner">
+      <span id="loadBannerText">Carregando leituras de janeiro...</span>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="days-grid" id="daysGrid"></div>
+  </main>
+
+  <section class="reader-modal" id="readerModal" aria-hidden="true">
+    <div class="reader-header">
+      <button class="icon-btn" id="closeReader" type="button">← Dias</button>
+      <div class="reader-title" id="readerTitle">Janeiro 01</div>
+      <button class="icon-btn" id="toggleDoneBtn" type="button">Marcar lido</button>
+    </div>
+
+    <div class="reader-tools">
+      <button class="icon-btn" id="fontDown" type="button">A-</button>
+      <button class="icon-btn" id="fontUp" type="button">A+</button>
+      <button class="icon-btn" id="prevDay" type="button">‹ Dia ant.</button>
+      <button class="icon-btn" id="nextDay" type="button">Próx. dia ›</button>
+      <button class="icon-btn" id="togglePdfPage" type="button">Ver página PDF</button>
+    </div>
+
+    <div class="reader-body" id="readerBody">
+      <div id="passagesContainer"></div>
+      <div class="pdf-box" id="pdfBox" style="display:none;">
+        <p style="font-size:0.85rem; color:var(--muted);">Página do PDF: <strong id="pdfPageLabel">-</strong></p>
+        <canvas id="pdfCanvas"></canvas>
+      </div>
+    </div>
+  </section>
+
+  <footer class="audio-dock">
+    <div class="dock-inner">
+      <button class="btn-play" id="playBtn" type="button">▶ Ouvir</button>
+      <button class="icon-btn" id="pauseBtn" type="button" disabled>⏸</button>
+      <button class="icon-btn" id="stopBtn" type="button" disabled>⏹</button>
+      <select class="mini" id="rateSelect" title="Velocidade">
+        <option value="0.85">0.85x</option>
+        <option value="1" selected>1x</option>
+        <option value="1.15">1.15x</option>
+        <option value="1.35">1.35x</option>
+      </select>
+      <select class="mini" id="pauseSelect" title="Pausa entre livros">
+        <option value="500">Pausa 0.5s</option>
+        <option value="1200" selected>Pausa 1.2s</option>
+        <option value="2200">Pausa 2.2s</option>
+      </select>
+      <div class="dock-status" id="audioStatus">Preparando janeiro.pdf...</div>
+    </div>
+  </footer>
+
+  <script>
+    const PDF_URL = './janeiro.pdf';
+
+    const SECTIONS = [
+      { key: "vt", label: "Velho Testamento", spoken: "Velho Testamento." },
+      { key: "nt", label: "Novo Testamento", spoken: "Novo Testamento." },
+      { key: "sl", label: "Salmos", spoken: "Salmos." },
+      { key: "pv", label: "Provérbios", spoken: "Provérbios." }
+    ];
+
+    const DAYS = [
+      { day: 1,  page: 1,   refs: ["Gênesis 1.1–2.25", "Mateus 1.1–2.12", "Salmos 1.1–6", "Provérbios 1.1–6"] },
+      { day: 2,  page: 9,   refs: ["Gênesis 3.1–4.26", "Mateus 2.13–3.6", "Salmos 2.1–12", "Provérbios 1.7–9"] },
+      { day: 3,  page: 16,  refs: ["Gênesis 5.1–7.24", "Mateus 3.7–4.11", "Salmos 3.1–8", "Provérbios 1.10–19"] },
+      { day: 4,  page: 24,  refs: ["Gênesis 8.1–10.32", "Mateus 4.12–25", "Salmos 4.1–8", "Provérbios 1.20–23"] },
+      { day: 5,  page: 31,  refs: ["Gênesis 11.1–13.4", "Mateus 5.1–26", "Salmos 5.1–12", "Provérbios 1.24–28"] },
+      { day: 6,  page: 38,  refs: ["Gênesis 13.5–15.21", "Mateus 5.27–48", "Salmos 6.1–10", "Provérbios 1.29–33"] },
+      { day: 7,  page: 45,  refs: ["Gênesis 16.1–18.15", "Mateus 6.1–24", "Salmos 7.1–17", "Provérbios 2.1–5"] },
+      { day: 8,  page: 53,  refs: ["Gênesis 18.16–19.38", "Mateus 6.25–7.14", "Salmos 8.1–9", "Provérbios 2.6–15"] },
+      { day: 9,  page: 61,  refs: ["Gênesis 20.1–22.24", "Mateus 7.15–29", "Salmos 9.1–12", "Provérbios 2.16–22"] },
+      { day: 10, page: 69,  refs: ["Gênesis 23.1–24.51", "Mateus 8.1–17", "Salmos 9.13–20", "Provérbios 3.1–6"] },
+      { day: 11, page: 77,  refs: ["Gênesis 24.52–26.16", "Mateus 8.18–34", "Salmos 10.1–15", "Provérbios 3.7–8"] },
+      { day: 12, page: 85,  refs: ["Gênesis 26.17–27.46", "Mateus 9.1–17", "Salmos 10.16–18", "Provérbios 3.9–10"] },
+      { day: 13, page: 92,  refs: ["Gênesis 28.1–29.35", "Mateus 9.18–38", "Salmos 11.1–7", "Provérbios 3.11–12"] },
+      { day: 14, page: 99,  refs: ["Gênesis 30.1–31.16", "Mateus 10.1–23", "Salmos 12.1–8", "Provérbios 3.13–15"] },
+      { day: 15, page: 106, refs: ["Gênesis 31.17–32.12", "Mateus 10.24–11.6", "Salmos 13.1–6", "Provérbios 3.16–18"] },
+      { day: 16, page: 113, refs: ["Gênesis 32.13–34.31", "Mateus 11.7–30", "Salmos 14.1–7", "Provérbios 3.19–20"] },
+      { day: 17, page: 121, refs: ["Gênesis 35.1–36.43", "Mateus 12.1–21", "Salmos 15.1–5", "Provérbios 3.21–26"] },
+      { day: 18, page: 128, refs: ["Gênesis 37.1–38.30", "Mateus 12.22–45", "Salmos 16.1–11", "Provérbios 3.27–32"] },
+      { day: 19, page: 137, refs: ["Gênesis 39.1–41.16", "Mateus 12.46–13.23", "Salmos 17.1–15", "Provérbios 3.33–35"] },
+      { day: 20, page: 145, refs: ["Gênesis 41.17–42.17", "Mateus 13.24–46", "Salmos 18.1–15", "Provérbios 4.1–6"] },
+      { day: 21, page: 153, refs: ["Gênesis 42.18–43.34", "Mateus 13.47–14.12", "Salmos 18.16–36", "Provérbios 4.7–10"] },
+      { day: 22, page: 161, refs: ["Gênesis 44.1–45.28", "Mateus 14.13–36", "Salmos 18.37–50", "Provérbios 4.11–13"] },
+      { day: 23, page: 169, refs: ["Gênesis 46.1–47.31", "Mateus 15.1–28", "Salmos 19.1–14", "Provérbios 4.14–19"] },
+      { day: 24, page: 178, refs: ["Gênesis 48.1–49.33", "Mateus 15.29–16.12", "Salmos 20.1–9", "Provérbios 4.20–27"] },
+      { day: 25, page: 187, refs: ["Gênesis 50.1–Êxodo 2.10", "Mateus 16.13–17.9", "Salmos 21.1–13", "Provérbios 5.1–6"] },
+      { day: 26, page: 195, refs: ["Êxodo 2.11–3.22", "Mateus 17.10–27", "Salmos 22.1–18", "Provérbios 5.7–14"] },
+      { day: 27, page: 202, refs: ["Êxodo 4.1–5.21", "Mateus 18.1–20", "Salmos 22.19–31", "Provérbios 5.15–21"] },
+      { day: 28, page: 209, refs: ["Êxodo 5.22–7.25", "Mateus 18.21–19.12", "Salmos 23.1–6", "Provérbios 5.22–23"] },
+      { day: 29, page: 216, refs: ["Êxodo 8.1–9.35", "Mateus 19.13–30", "Salmos 24.1–10", "Provérbios 6.1–5"] },
+      { day: 30, page: 224, refs: ["Êxodo 10.1–12.13", "Mateus 20.1–28", "Salmos 25.1–15", "Provérbios 6.6–11"] },
+      { day: 31, page: 232, refs: ["Êxodo 12.14–13.16", "Mateus 20.29–21.22", "Salmos 25.16–22", "Provérbios 6.12–15"] }
+    ];
+
+    pdfjsLib.GlobalWorkerOptions.workerSrc =
+      'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+    let activeDay = 1;
+    let fontSize = 1.06;
+    let pdfDoc = null;
+    let pageTexts = [];
+    let dayStartPages = DAYS.map(d => d.page);
+    let doneDays = new Set(JSON.parse(localStorage.getItem('p365_done_jan') || '[]'));
+    let currentSectionsText = ["", "", "", ""];
+
+    let audioQueue = [];
+    let audioTimer = null;
+    let isStoppedByUser = false;
+
+    const daysGrid = document.getElementById('daysGrid');
+    const readerModal = document.getElementById('readerModal');
+    const passagesContainer = document.getElementById('passagesContainer');
+    const readerTitle = document.getElementById('readerTitle');
+    const toggleDoneBtn = document.getElementById('toggleDoneBtn');
+    const progressText = document.getElementById('progressText');
+    const progressBar = document.getElementById('progressBar');
+    const loadBanner = document.getElementById('loadBanner');
+    const loadBannerText = document.getElementById('loadBannerText');
+    const pdfBox = document.getElementById('pdfBox');
+    const pdfPageLabel = document.getElementById('pdfPageLabel');
+    const pdfCanvas = document.getElementById('pdfCanvas');
+
+    const synth = window.speechSynthesis;
+    const playBtn = document.getElementById('playBtn');
+    const pauseBtn = document.getElementById('pauseBtn');
+    const stopBtn = document.getElementById('stopBtn');
+    const rateSelect = document.getElementById('rateSelect');
+    const pauseSelect = document.getElementById('pauseSelect');
+    const audioStatus = document.getElementById('audioStatus');
+
+    function normalizePdfText(str) {
+      return str
+        .replace(/\s+/g, ' ')
+        .replace(/\b01\s+02\s+03(?:\s+\d{2}){5,28}\b/g, ' ')
+        .replace(/\bS\s+ENHOR\b/g, 'SENHOR')
+        .replace(/\bM\s+ATEUS\b/g, 'MATEUS')
+        .replace(/\bS\s+ALMOS\b/g, 'SALMOS')
+        .replace(/\bS\s+ALMO\b/g, 'SALMO')
+        .replace(/\bP\s+ROVÉRBIOS\b/g, 'PROVÉRBIOS')
+        .replace(/\bG\s+ÊNESIS\b/g, 'GÊNESIS')
+        .replace(/\bÊ\s+XODO\b/g, 'ÊXODO')
+        .replace(/\bJ\s+ANEIRO\b/g, 'JANEIRO')
+        .replace(/\s+([,.;:!?])/g, '$1')
+        .replace(/\s{2,}/g, ' ')
+        .trim();
+    }
+
+    if (localStorage.getItem('p365_dark') === '1') {
+      document.body.classList.add('dark');
+      document.getElementById('themeToggle').textContent = '☀️';
+    }
+
+    document.getElementById('themeToggle').addEventListener('click', () => {
+      document.body.classList.toggle('dark');
+      const isDark = document.body.classList.contains('dark');
+      localStorage.setItem('p365_dark', isDark ? '1' : '0');
+      document.getElementById('themeToggle').textContent = isDark ? '☀️' : '🌙';
+    });
+
+    function saveProgress() {
+      localStorage.setItem('p365_done_jan', JSON.stringify([...doneDays]));
+      const count = doneDays.size;
+      progressText.textContent = `${count} de 31 dias concluídos`;
+      progressBar.style.width = `${(count / 31) * 100}%`;
+    }
+
+    function renderGrid() {
+      daysGrid.innerHTML = '';
+      DAYS.forEach((item, idx) => {
+        const isDone = doneDays.has(item.day);
+        const startP = dayStartPages[idx] || item.page;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `day-box ${isDone ? 'done' : ''}`;
+        btn.innerHTML = `
+          <div class="day-top">
+            <span class="day-num">${String(item.day).padStart(2, '0')}</span>
+            <span class="badge">${isDone ? '✓ Lido' : 'JAN'}</span>
+          </div>
+          <div class="day-readings">${item.refs.join(' · ')}</div>
+          <div class="day-cta">
+            <span>Pág. ${startP}</span>
+            <span>Abrir →</span>
+          </div>
+        `;
+        btn.addEventListener('click', () => openDay(item.day));
+        daysGrid.appendChild(btn);
+      });
+      saveProgress();
+    }
+
+    async function indexPdfDays(doc) {
+      pageTexts = new Array(doc.numPages + 1).fill('');
+      const found = {};
+
+      for (let p = 1; p <= doc.numPages; p++) {
+        try {
+          const page = await doc.getPage(p);
+          const tc = await page.getTextContent();
+          const txt = normalizePdfText(tc.items.map(i => i.str).join(' '));
+          pageTexts[p] = txt;
+
+          const m = txt.match(/\bJANEIRO\s+([1-9]|[12]\d|3[01])\b/i);
+          if (m) {
+            const d = parseInt(m[1], 10);
+            if (!found[d]) found[d] = p;
+          }
+        } catch (e) {
+          pageTexts[p] = '';
+        }
+        if (p % 25 === 0 || p === doc.numPages) {
+          loadBannerText.textContent = `Preparando leituras: ${p}/${doc.numPages} páginas...`;
+        }
+      }
+
+      dayStartPages = DAYS.map(d => found[d.day] || d.page);
+      renderGrid();
+      loadBanner.classList.add('hidden');
+      audioStatus.textContent = 'Pronto para ler ou ouvir';
+      if (readerModal.classList.contains('open')) openDay(activeDay);
+    }
+
+    function getDayText(dayNum) {
+      const idx = dayNum - 1;
+      const startP = dayStartPages[idx] || DAYS[idx].page;
+      const nextStartP = idx < 30 ? dayStartPages[idx + 1] : pageTexts.length;
+      const endP = Math.min(
+        pageTexts.length - 1,
+        idx === 30 ? pageTexts.length - 1 : Math.max(startP, nextStartP - 1)
+      );
+
+      const chunks = [];
+      for (let p = startP; p <= endP; p++) {
+        if (pageTexts[p]) chunks.push(pageTexts[p]);
+      }
+      return { startP, endP, text: chunks.join('\n\n') };
+    }
+
+    function splitIntoSections(rawText) {
+      const clean = normalizePdfText(rawText);
+      if (!clean) return ["", "", "", ""];
+
+      const markers = [
+        { sec: 0, re: /\b(?:GÊNESIS|ÊXODO|LEVÍTICO|NÚMEROS|DEUTERONÔMIO)\s+\d+\.\d+/i },
+        { sec: 1, re: /\b(?:MATEUS|MARCOS|LUCAS|JOÃO|ATOS|ROMANOS)\s+\d+\.\d+/i },
+        { sec: 2, re: /\bSALMOS?\s+\d+\.\d+/i },
+        { sec: 3, re: /\bPROVÉRBIOS\s+\d+\.\d+/i }
+      ];
+
+      const hits = markers
+        .map(m => {
+          const match = clean.match(m.re);
+          return match ? { sec: m.sec, idx: match.index } : null;
+        })
+        .filter(Boolean)
+        .sort((a, b) => a.idx - b.idx);
+
+      const result = ["", "", "", ""];
+      if (!hits.length) {
+        result[0] = clean;
+        return result;
+      }
+
+      for (let i = 0; i < hits.length; i++) {
+        const start = hits[i].idx;
+        const end = i + 1 < hits.length ? hits[i + 1].idx : clean.length;
+        const slice = clean.slice(start, end).trim();
+        result[hits[i].sec] = result[hits[i].sec]
+          ? `${result[hits[i].sec]}\n\n${slice}`
+          : slice;
+      }
+      return result;
+    }
+
+    async function renderPdfPage(pageNum) {
+      if (!pdfDoc || pageNum < 1 || pageNum > pdfDoc.numPages) return;
+      const page = await pdfDoc.getPage(pageNum);
+      const vp = page.getViewport({ scale: 1.25 });
+      pdfCanvas.height = vp.height;
+      pdfCanvas.width = vp.width;
+      await page.render({ canvasContext: pdfCanvas.getContext('2d'), viewport: vp }).promise;
+    }
+
+    function renderCards(refs, sections) {
+      passagesContainer.innerHTML = SECTIONS.map((sec, idx) => `
+        <article class="passage-card sec-${sec.key}" id="card-${sec.key}">
+          <h2>
+            <span>${refs[idx] || sec.label}</span>
+            <span class="section-tag">${sec.label}</span>
+          </h2>
+          <p class="passage-text" style="--font-size:${fontSize}rem">
+            ${sections[idx]
+              ? sections[idx]
+              : (pdfDoc
+                ? 'Sem texto extraído neste bloco. Use "Ver página PDF" acima.'
+                : 'Aguarde o carregamento automático do janeiro.pdf...')}
+          </p>
+        </article>
+      `).join('');
+    }
+
+    function openDay(dayNum) {
+      stopAudio();
+      activeDay = dayNum;
+      const item = DAYS[dayNum - 1];
+      const { startP, endP, text } = getDayText(dayNum);
+
+      readerTitle.textContent = `Janeiro ${String(dayNum).padStart(2, '0')}`;
+      toggleDoneBtn.textContent = doneDays.has(dayNum) ? '✓ Lido' : 'Marcar lido';
+      pdfPageLabel.textContent = startP === endP ? `${startP}` : `${startP}–${endP}`;
+
+      currentSectionsText = pdfDoc ? splitIntoSections(text) : ["", "", "", ""];
+      renderCards(item.refs, currentSectionsText);
+
+      readerModal.classList.add('open');
+      readerModal.setAttribute('aria-hidden', 'false');
+
+      if (pdfBox.style.display !== 'none' && pdfDoc) {
+        renderPdfPage(startP);
+      }
+    }
+
+    document.getElementById('closeReader').addEventListener('click', () => {
+      stopAudio();
+      readerModal.classList.remove('open');
+      readerModal.setAttribute('aria-hidden', 'true');
+    });
+
+    toggleDoneBtn.addEventListener('click', () => {
+      if (doneDays.has(activeDay)) doneDays.delete(activeDay);
+      else doneDays.add(activeDay);
+      toggleDoneBtn.textContent = doneDays.has(activeDay) ? '✓ Lido' : 'Marcar lido';
+      renderGrid();
+    });
+
+    document.getElementById('prevDay').addEventListener('click', () => {
+      if (activeDay > 1) openDay(activeDay - 1);
+    });
+
+    document.getElementById('nextDay').addEventListener('click', () => {
+      if (activeDay < 31) openDay(activeDay + 1);
+    });
+
+    document.getElementById('fontDown').addEventListener('click', () => {
+      fontSize = Math.max(0.9, +(fontSize - 0.1).toFixed(2));
+      document.querySelectorAll('.passage-text').forEach(el => el.style.setProperty('--font-size', `${fontSize}rem`));
+    });
+
+    document.getElementById('fontUp').addEventListener('click', () => {
+      fontSize = Math.min(1.5, +(fontSize + 0.1).toFixed(2));
+      document.querySelectorAll('.passage-text').forEach(el => el.style.setProperty('--font-size', `${fontSize}rem`));
+    });
+
+    document.getElementById('togglePdfPage').addEventListener('click', () => {
+      const show = pdfBox.style.display === 'none';
+      pdfBox.style.display = show ? 'block' : 'none';
+      if (show && pdfDoc) {
+        renderPdfPage(dayStartPages[activeDay - 1] || DAYS[activeDay - 1].page);
+      }
+    });
+
+    function clearSpeakingHighlight() {
+      document.querySelectorAll('.passage-card').forEach(c => c.classList.remove('speaking'));
+    }
+
+    function stopAudio() {
+      isStoppedByUser = true;
+      clearTimeout(audioTimer);
+      audioQueue = [];
+      synth.cancel();
+      clearSpeakingHighlight();
+      pauseBtn.disabled = true;
+      stopBtn.disabled = true;
+      playBtn.textContent = '▶ Ouvir';
+      audioStatus.textContent = 'Áudio parado';
+    }
+
+    function chunkText(text, maxLen = 450) {
+      const sentences = text.match(/[^.!?]+[.!?]+|[^.!?]+$/g) || [text];
+      const out = [];
+      let cur = '';
+      for (const s of sentences) {
+        if ((cur + ' ' + s).trim().length > maxLen && cur) {
+          out.push(cur.trim());
+          cur = s.trim();
+        } else {
+          cur = (cur + ' ' + s).trim();
+        }
+      }
+      if (cur) out.push(cur);
+      return out;
+    }
+
+    function speakNextInQueue() {
+      if (isStoppedByUser || audioQueue.length === 0) {
+        clearSpeakingHighlight();
+        pauseBtn.disabled = true;
+        stopBtn.disabled = true;
+        playBtn.textContent = '▶ Ouvir';
+        if (!isStoppedByUser) audioStatus.textContent = 'Leitura concluída';
+        return;
+      }
+
+      const step = audioQueue.shift();
+      clearSpeakingHighlight();
+      const card = document.getElementById(`card-${step.key}`);
+      if (card) {
+        card.classList.add('speaking');
+        card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
+
+      const utter = new SpeechSynthesisUtterance(step.text);
+      utter.lang = 'pt-BR';
+      utter.rate = parseFloat(rateSelect.value);
+      const voices = synth.getVoices();
+      const pt = voices.find(v => v.lang.toLowerCase().includes('pt-br')) || voices.find(v => v.lang.toLowerCase().includes('pt'));
+      if (pt) utter.voice = pt;
+
+      utter.onstart = () => {
+        pauseBtn.disabled = false;
+        stopBtn.disabled = false;
+        playBtn.textContent = '▶ Lendo...';
+        audioStatus.textContent = `Ouvindo: ${step.label}`;
+      };
+
+      utter.onend = () => {
+        if (isStoppedByUser) return;
+        const gap = step.isSectionEnd ? parseInt(pauseSelect.value, 10) : 200;
+        audioStatus.textContent = step.isSectionEnd ? 'Pausa entre livros...' : 'Continuando...';
+        audioTimer = setTimeout(speakNextInQueue, gap);
+      };
+
+      utter.onerror = () => {
+        if (!isStoppedByUser) speakNextInQueue();
+      };
+
+      synth.speak(utter);
+    }
+
+    playBtn.addEventListener('click', () => {
+      if (synth.paused) {
+        synth.resume();
+        pauseBtn.disabled = false;
+        playBtn.textContent = '▶ Lendo...';
+        return;
+      }
+
+      stopAudio();
+      isStoppedByUser = false;
+      audioQueue = [];
+
+      const item = DAYS[activeDay - 1];
+      SECTIONS.forEach((sec, idx) => {
+        const body = currentSectionsText[idx] || `Leitura de ${item.refs[idx] || sec.label}.`;
+        const parts = chunkText(`${sec.spoken} ${body}`);
+        parts.forEach((part, pIdx) => {
+          audioQueue.push({
+            key: sec.key,
+            label: `${sec.label} (${item.refs[idx] || ''})`,
+            text: part,
+            isSectionEnd: pIdx === parts.length - 1
+          });
+        });
+      });
+
+      speakNextInQueue();
+    });
+
+    pauseBtn.addEventListener('click', () => {
+      if (synth.speaking && !synth.paused) {
+        synth.pause();
+        playBtn.textContent = '▶ Retomar';
+        audioStatus.textContent = 'Pausado';
+      }
+    });
+
+    stopBtn.addEventListener('click', stopAudio);
+
+    // Renderiza a grade de imediato e carrega ./janeiro.pdf automaticamente
+    renderGrid();
+
+    pdfjsLib.getDocument(PDF_URL).promise
+      .then(async (doc) => {
+        pdfDoc = doc;
+        await indexPdfDays(pdfDoc);
+      })
+      .catch(() => {
+        loadBannerText.textContent = 'Não foi possível carregar ./janeiro.pdf. Confirme se o arquivo está na mesma pasta no GitHub.';
+        audioStatus.textContent = 'Erro ao carregar janeiro.pdf';
+      });
+  </script>
+</body>
+</html>
